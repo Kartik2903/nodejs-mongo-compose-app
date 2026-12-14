@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sprint Notes</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <p class="eyebrow">Node.js + MongoDB + Docker Compose</p>
+        <h1>Sprint Notes</h1>
+      </div>
+      <span class="status-pill" id="db-status">MongoDB: checking</span>
+    </header>
+
+    <form class="composer" onsubmit="addNote(event)">
+      <input id="note-input" type="text" placeholder="Write a quick note..." required />
+      <button type="submit" class="btn-primary">Add Note</button>
+    </form>
+
+    <ul class="notes-list" id="notes-list"></ul>
+  </main>
+
+  <script>
+    async function loadNotes() {
+      const res = await fetch('/api/notes');
+      const data = await res.json();
+      const pill = document.getElementById('db-status');
+      pill.textContent = `MongoDB: ${data.database}`;
+      pill.classList.toggle('connected', data.database === 'connected');
+
+      const list = document.getElementById('notes-list');
+      if (!data.notes || data.notes.length === 0) {
+        list.innerHTML = '<li class="empty">No notes yet. Add one above to test persistence.</li>';
+        return;
+      }
+      list.innerHTML = data.notes
+        .map(
+          (n) => `
+          <li class="note-item">
+            <span>${escapeHtml(n.text)}</span>
+            <button class="btn-delete" onclick="deleteNote('${n._id}')">Delete</button>
+          </li>`
+        )
+        .join('');
+    }
+
+    async function addNote(e) {
+      e.preventDefault();
+      const input = document.getElementById('note-input');
+      const text = input.value.trim();
+      if (!text) return;
+      await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      input.value = '';
+      loadNotes();
+    }
+
+    async function deleteNote(id) {
+      await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+      loadNotes();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    loadNotes();
+  </script>
+</body>
+</html>
